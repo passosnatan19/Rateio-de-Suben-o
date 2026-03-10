@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Rateio de Subvenção - ULB v10.0</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        :root {
+            --primary: #213E60; --accent: #E68C3A; --bg: #F4F2EF;
+            --secondary: #D8D1BD; --white: #ffffff; --text: #2d3748;
+            --text-sub: #718096; --danger: #ef4444; --border: #e2e8f0;
+        }
+
+        body { font-family: 'Inter', 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+        .app-container { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 1fr 380px; gap: 25px; }
+
+        .header { grid-column: 1 / -1; border-bottom: 2px solid var(--secondary); padding-bottom: 10px; margin-bottom: 20px; }
+        .header h1 { font-size: 20px; color: var(--primary); text-transform: uppercase; font-weight: 800; margin: 0; }
+        .header h1 span { color: var(--accent); font-weight: 400; }
+
+        .card { background: var(--white); border-radius: 20px; padding: 30px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+        .setup-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 15px; margin-bottom: 25px; }
+        
+        label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--primary); margin-bottom: 8px; opacity: 0.8; }
+        input { width: 100%; padding: 12px; border: 2px solid var(--bg); border-radius: 10px; font-size: 14px; box-sizing: border-box; background: #fafafa; transition: 0.3s; }
+        input:focus { outline: none; border-color: var(--secondary); background: #fff; }
+
+        .switcher { display: inline-flex; background: #E9E7E4; padding: 5px; border-radius: 12px; margin-bottom: 25px; }
+        .sw-btn { padding: 10px 20px; border: none; border-radius: 9px; cursor: pointer; font-size: 11px; font-weight: 700; color: var(--primary); background: transparent; transition: 0.3s; opacity: 0.6; }
+        .sw-btn.active { background: var(--white); opacity: 1; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+
+        .entities-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin-bottom: 25px; }
+        .ent-card { background: var(--white); border: 2px solid var(--bg); border-radius: 12px; padding: 12px; display: flex; align-items: center; gap: 10px; cursor: pointer; transition: 0.2s; }
+        .ent-card.active { border-color: var(--primary); background: #f8fafc; }
+        .ent-card input { display: none; }
+        .ent-icon { width: 16px; height: 16px; border: 2px solid var(--secondary); border-radius: 4px; display: flex; align-items: center; justify-content: center; }
+        .ent-card.active .ent-icon { background: var(--primary); border-color: var(--primary); }
+        .ent-card.active .ent-icon::after { content: '✓'; color: white; font-size: 10px; }
+
+        .detail-header-row { display: flex; justify-content: space-between; align-items: center; margin: 30px 0 15px; border-bottom: 1px solid var(--secondary); padding-bottom: 10px; }
+        .detail-title { font-size: 15px; font-weight: 800; color: var(--primary); }
+        .running-total { font-size: 13px; font-weight: 700; color: var(--accent); background: var(--bg); padding: 5px 14px; border-radius: 20px; }
+
+        .item-row { display: flex; justify-content: space-between; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--border); }
+        .item-main { display: flex; align-items: center; gap: 16px; }
+        .avatar { width: 44px; height: 44px; background: var(--secondary); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--primary); font-size: 14px; letter-spacing: 0.5px; }
+        
+        .item-name { color: var(--primary); font-weight: 800; font-size: 15px; line-height: 1.2; }
+        .item-sub { color: var(--text-sub); font-size: 12px; margin-top: 4px; }
+        
+        .price-col { text-align: right; }
+        .brl { color: var(--primary); font-weight: 800; font-size: 16px; display: block; line-height: 1.2; }
+        .usd { color: var(--text-sub); font-size: 11px; margin-top: 4px; display: block; }
+        .btn-remove { color: var(--danger); background: none; border: none; font-size: 20px; cursor: pointer; padding: 0 5px; opacity: 0.8; transition: 0.2s; }
+        .btn-remove:hover { opacity: 1; transform: scale(1.1); }
+
+        .summary-box { background: var(--white); border-radius: 20px; padding: 25px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); border-top: 5px solid var(--accent); margin-bottom: 20px;}
+        .stat { display: flex; justify-content: space-between; margin-bottom: 15px; font-size: 14px; }
+        .stat span:last-child { font-weight: 800; color: var(--primary); }
+
+        .balance-card { padding: 15px; border-radius: 12px; text-align: center; margin-top: 10px; font-weight: bold; }
+        .balance-card.err { background: #fff5f5; color: #c53030; border: 1px solid #feb2b2; }
+        .balance-card.ok { background: #f0fff4; color: #276749; border: 1px solid #98fb98; }
+
+        .btn { width: 100%; padding: 16px; border-radius: 12px; border: none; font-weight: 800; cursor: pointer; text-transform: uppercase; font-size: 12px; transition: 0.3s; margin-bottom: 12px; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-outline { background: white; border: 2px solid var(--accent); color: var(--accent); }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <header class="header">
+            <h1>Rateio de Subvenção: <span id="header_hist">Aguardando Histórico...</span></h1>
+        </header>
+
+        <main class="card">
+            <div class="setup-grid">
+                <div><label>Histórico do Aviso</label><input type="text" id="hist_base" placeholder="Ex: Subscrição Revista" oninput="document.getElementById('header_hist').innerText = this.value; atualizar();"></div>
+                <div><label>Entidade Origem</label><input type="text" id="ent_origem" value="9111"></div>
+                <div><label>Total (R$)</label><input type="number" id="v_real" placeholder="0.00" oninput="atualizar()"></div>
+                <div><label>Total (US$)</label><input type="number" id="v_dolar" placeholder="0.00" oninput="atualizar()"></div>
+            </div>
+
+            <div class="switcher">
+                <button class="sw-btn active" id="sw_igual" onclick="setModo('igual')">IGUALITÁRIO</button>
+                <button class="sw-btn" id="sw_indiv" onclick="setModo('indiv')">INDIVIDUAL (US$)</button>
+            </div>
+
+            <div id="ui_igual"><div class="entities-grid" id="grid_ents"></div></div>
+
+            <div id="ui_indiv" style="display:none; gap:10px; background:var(--bg); padding:15px; border-radius:12px; margin-bottom:20px; align-items:flex-end;">
+                <div style="flex:2"><label>Entidade</label><input type="text" id="add_cod" placeholder="Código"></div>
+                <div style="flex:1"><label>Valor US$</label><input type="number" id="add_usd" onkeydown="if(event.key==='Enter') addIndiv()"></div>
+                <button class="btn-primary btn" style="width:auto; height:45px; margin:0;" onclick="addIndiv()">ADD</button>
+            </div>
+
+            <div class="detail-header-row">
+                <span class="detail-title">Detalhamento do Rateio</span>
+                <span class="running-total">Total Rateado: <span id="soma_acumulada">R$ 0,00</span></span>
+            </div>
+            
+            <div id="lista_detalhe"></div>
+            
+            <textarea id="coment_geral" placeholder="Adicionar comentário contábil... Ex: D: 4195195 / 9111" style="width:100%; margin-top:25px; padding:15px; border-radius:12px; border:2px solid var(--bg); font-family:inherit; min-height:80px; box-sizing: border-box;"></textarea>
+        </main>
+
+        <aside class="side-panel">
+            <div class="summary-box">
+                <label style="margin-bottom: 20px; display: block; color: var(--primary); font-weight: 800; font-size: 13px; text-transform: uppercase;">Visão Geral Financeira</label>
+                <div class="stat"><span style="color: var(--text-sub);">Total do Evento:</span><span id="res_total">R$ 0,00</span></div>
+                <div class="stat"><span style="color: var(--text-sub);">Cotação (R$/US$):</span><span id="res_cot">0.0000</span></div>
+                <div class="stat"><span style="color: var(--text-sub);">Participantes:</span><span id="res_qtd">0</span></div>
+                
+                <div id="status_box" class="balance-card err">
+                    <span style="font-size:10px; text-transform: uppercase;">SALDO RESTANTE</span><br>
+                    <span id="res_diff" style="font-size:22px; margin-top: 4px; display: block;">R$ 0,00</span>
+                </div>
+            </div>
+            <button class="btn btn-primary" onclick="gerarPDF()">Finalizar e Gerar PDF</button>
+            <button class="btn btn-outline" onclick="gerarCSV()">Exportar CSV Excel</button>
+        </aside>
+    </div>
+
+<script>
+    const entsPadrao = [{c:"131111",s:"ULB"},{c:"134011",s:"MBSO"},{c:"134211",s:"AB"},{c:"134311",s:"ABS"},{c:"134411",s:"ABN"},{c:"134511",s:"MIBES"},{c:"134711",s:"MSE"},{c:"134811",s:"ABAC"}];
+    let modo = 'igual';
+    let itensIndiv = [];
+
+    function init() {
+        const grid = document.getElementById('grid_ents');
+        entsPadrao.forEach(e => {
+            const sel = e.c !== "131111";
+            grid.innerHTML += `<div class="ent-card ${sel?'active':''}" onclick="toggleEnt(this)">
+                <input type="checkbox" class="ent-cb" value="${e.c}" data-sigla="${e.s}" ${sel?'checked':''}>
+                <div class="ent-icon"></div>
+                <div class="ent-info">
+                    <span style="font-size:12px; font-weight:bold;">${e.c}</span>
+                    <span style="font-size:10px; color:var(--text-sub);">${e.s}</span>
+                </div>
+            </div>`;
+        });
+        atualizar();
+    }
+
+    function toggleEnt(el) {
+        const cb = el.querySelector('input');
+        cb.checked = !cb.checked;
+        el.classList.toggle('active', cb.checked);
+        atualizar();
+    }
+
+    function setModo(m) {
+        modo = m;
+        document.getElementById('sw_igual').classList.toggle('active', m==='igual');
+        document.getElementById('sw_indiv').classList.toggle('active', m==='indiv');
+        document.getElementById('ui_igual').style.display = m==='igual'?'block':'none';
+        document.getElementById('ui_indiv').style.display = m==='indiv'?'flex':'none';
+        atualizar();
+    }
+
+    function addIndiv() {
+        const c = document.getElementById('add_cod').value;
+        const u = parseFloat(document.getElementById('add_usd').value) || 0;
+        if(!c || u <= 0) return;
+        itensIndiv.push({c, s:(entsPadrao.find(e=>e.c===c)?.s || "OUTRO"), usd:u});
+        document.getElementById('add_cod').value = ''; document.getElementById('add_usd').value = ''; document.getElementById('add_cod').focus();
+        atualizar();
+    }
+
+    function atualizar() {
+        const rT = parseFloat(document.getElementById('v_real').value) || 0;
+        const dT = parseFloat(document.getElementById('v_dolar').value) || 0;
+        const cot = dT > 0 ? (rT / dT) : 0;
+        document.getElementById('res_cot').innerText = cot.toFixed(4);
+        document.getElementById('res_total').innerText = rT.toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+
+        const list = document.getElementById('lista_detalhe');
+        list.innerHTML = ''; let somaBrl = 0; let n = 0;
+
+        if(modo==='igual') {
+            const cbs = Array.from(document.querySelectorAll('.ent-cb:checked'));
+            n = cbs.length;
+            const unit = n > 0 ? (rT / n) : 0;
+            cbs.forEach(cb => {
+                const b = unit; const u = cot > 0 ? b/cot : 0;
+                somaBrl += b;
+                renderItem(cb.dataset.sigla, cb.value, b, u);
+            });
+        } else {
+            n = itensIndiv.length;
+            itensIndiv.forEach((it, i) => {
+                const b = it.usd * cot; somaBrl += b;
+                renderItem(it.s, it.c, b, it.usd, i);
+            });
+        }
+
+        document.getElementById('soma_acumulada').innerText = somaBrl.toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+        const diff = Math.abs(rT - somaBrl);
+        document.getElementById('res_diff').innerText = rT > 0 ? "R$ " + diff.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : "R$ 0,00";
+        document.getElementById('res_qtd').innerText = n;
+        document.getElementById('status_box').className = `balance-card ${diff < 0.01 && rT > 0 ? 'ok' : 'err'}`;
+    }
+
+    function renderItem(s, c, brl, usd, idx=null) {
+        document.getElementById('lista_detalhe').innerHTML += `
+            <div class="item-row">
+                <div class="item-main">
+                    <div class="avatar">${s.substring(0,2)}</div>
+                    <div style="text-align: left;">
+                        <div class="item-name">${s}</div>
+                        <div class="item-sub">Cód: ${c}</div>
+                    </div>
+                </div>
+                <div style="display:flex; align-items:center; gap: 15px;">
+                    <div class="price-col">
+                        <span class="brl">R$ ${brl.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                        <span class="usd">US$ ${isNaN(usd) ? '0.00' : usd.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                    </div>
+                    ${idx!==null?`<button class="btn-remove" onclick="itensIndiv.splice(${idx},1); atualizar()">&times;</button>`:'<div style="width:28px"></div>'}
+                </div>
+            </div>`;
+    }
+
+    function toWin1252(str) {
+        const buffer = new Uint8Array(str.length);
+        const map = {225:0xE1, 224:0xE0, 227:0xE3, 226:0xE2, 233:0xE9, 234:0xEA, 237:0xED, 243:0xF3, 244:0xF4, 245:0xF5, 250:0xFA, 231:0xE7, 193:0xC1, 192:0xC0, 195:0xC3, 194:0xC2, 201:0xC9, 202:0xCA, 205:0xCD, 211:0xD3, 212:0xD4, 213:0xD5, 218:0xDA, 199:0xC7};
+        for (let i=0; i<str.length; i++) { const c=str.charCodeAt(i); buffer[i]=c<128?c:(map[c]||63); }
+        return buffer;
+    }
+
+    function gerarCSV() {
+        const rT = parseFloat(document.getElementById('v_real').value) || 0;
+        const hist = document.getElementById('hist_base').value;
+        let csv = "131111;;;;;;;\r\n";
+        const lista = modo==='igual' ? Array.from(document.querySelectorAll('.ent-cb:checked')).map(cb=>({c:cb.value, v:rT/document.querySelectorAll('.ent-cb:checked').length})) : itensIndiv.map(it=>({c:it.c, v:it.usd*(rT/parseFloat(document.getElementById('v_dolar').value))}));
+        lista.forEach(it => {
+            csv += `1136001;${it.c};10;0000;0A;${Math.round(it.v*100)};Y;${it.c} ${hist};;;${document.getElementById('coment_geral').value}\r\n`;
+        });
+        csv += `1136010;${document.getElementById('ent_origem').value};10;0000;0A;-${Math.round(rT*100)};N;131111 ${hist}`;
+        const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([toWin1252(csv)])); a.download=`Rateio ${hist}.csv`; a.click();
+    }
+
+    // GERAÇÃO DO PDF EXCLUSIVAMENTE AJUSTADA CONFORME SOLICITADO
+    function gerarPDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const r = parseFloat(document.getElementById('v_real').value) || 0;
+        const d = parseFloat(document.getElementById('v_dolar').value) || 1;
+        const hist = document.getElementById('hist_base').value;
+        const cot = r / d;
+        
+        // Cabeçalho Expandido (Azul Marinho)
+        doc.setFillColor(33, 62, 96); // #213E60
+        doc.rect(0, 0, 210, 45, 'F');
+        doc.setTextColor(255, 255, 255); 
+        doc.setFontSize(22); 
+        doc.setFont("helvetica", "bold");
+        doc.text("UNIÃO LESTE BRASILEIRA", 105, 22, { align: "center" });
+        doc.setFontSize(11); 
+        doc.setFont("helvetica", "normal");
+        doc.text("DETALHAMENTO DE RATEIO", 105, 32, { align: "center" });
+
+        // Informações do Aviso - Layout Fiel à Imagem
+        doc.setTextColor(33, 62, 96); 
+        doc.setFontSize(10); 
+        doc.setFont("helvetica", "bold");
+        doc.text("INFORMAÇÕES DO AVISO", 15, 60);
+        
+        doc.setDrawColor(216, 209, 189); // Linha bege #D8D1BD
+        doc.setLineWidth(0.5);
+        doc.line(15, 63, 195, 63);
+
+        doc.setTextColor(45, 55, 72); // Texto normal escuro
+        doc.setFont("helvetica", "normal");
+        doc.text("Aviso Origem:", 15, 73);
+        doc.text("Histórico:", 15, 81);
+        doc.text("Cotação:", 135, 73);
+        doc.text("Valor Total:", 135, 81);
+
+        doc.setTextColor(230, 140, 58); // Laranja #E68C3A
+        doc.setFont("helvetica", "bold");
+        doc.text(document.getElementById('ent_origem').value, 42, 73);
+        doc.text(hist, 34, 81);
+        doc.text(cot.toFixed(4), 160, 73);
+        doc.text(`R$ ${r.toFixed(2)} | US$ ${d.toFixed(2)}`, 160, 81);
+
+        // Tabela Reduzida e Centralizada
+        const table = modo==='igual' ? Array.from(document.querySelectorAll('.ent-cb:checked')).map(cb=>[cb.value, cb.dataset.sigla, `R$ ${(r/document.querySelectorAll('.ent-cb:checked').length).toFixed(2)}`]) : itensIndiv.map(it=>[it.c, it.s, `R$ ${(it.usd*cot).toFixed(2)}`, `US$ ${it.usd.toFixed(2)}`]);
+        const head = modo==='igual' ? [['Entidade', 'Sigla', 'Valor (R$)']] : [['Entidade', 'Sigla', 'Valor (R$)', 'Valor (US$)']];
+        
+        doc.autoTable({ 
+            startY: 95, 
+            head, 
+            body: table, 
+            theme: 'striped', 
+            headStyles: { fillColor: [33, 62, 96], halign: 'center' }, 
+            columnStyles: { 
+                0: { halign: 'center' }, 
+                1: { halign: 'center' }, 
+                2: { halign: 'center' }, 
+                3: { halign: 'center' } 
+            }, 
+            styles: { halign: 'center', fontSize: 9 },
+            margin: { left: 30, right: 30 } // <-- REDUÇÃO DA LARGURA APLICADA AQUI
+        });
+
+        doc.save(`Relatório Rateio ${hist}.pdf`);
+    }
+
+    init();
+</script>
+</body>
+</html>
